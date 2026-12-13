@@ -11,6 +11,9 @@ const MAP = CLIPS as Record<string, string>;
 const TTS_ENDPOINT = 'https://monaya-review.sis-support-eg.workers.dev/tts';
 const TTS_MAX = 280;
 
+/** جملة بديلة ثابتة تتشغّل لو التوليد وقت التشغيل فشل، عشان تسمع حاجة دايمًا. */
+const FALLBACK_LINE = 'أنا معاكي يا مُنايا. بصّي على اللي مكتوب تحت، وأنا معاكي.';
+
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{2B00}-\u{2BFF}]/gu;
 
 export function normalizeLine(text: string): string {
@@ -140,7 +143,11 @@ export async function playText(text: string): Promise<void> {
   for (const piece of chunkForTts(clean)) {
     if (myToken !== token) return;
     const url = await fetchTts(piece);
-    if (!url) return;
+    if (!url) {
+      const fb = MAP[FALLBACK_LINE];
+      if (fb) await playSrc(`audio/${fb}`, myToken, 12000);
+      return;
+    }
     if (myToken !== token) return;
     await playSrc(url, myToken, 20000);
   }
