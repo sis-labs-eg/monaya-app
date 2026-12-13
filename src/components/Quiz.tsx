@@ -78,7 +78,7 @@ export function Quiz({ title, emoji, questions, skill, onExit, onDone }: Props) 
       answer({ correct: isRight, skill: q.skill ?? skill, minutes: 1 });
       if (isRight) setCorrectCount((c) => c + 1);
     }
-    say(isRight ? fill(pick(praise), name) : `${fill(pick(tryAgain), name)} الإجابة الصح: ${q.answer}`);
+    say(isRight ? fill(pick(praise), name) : fill(pick(tryAgain), name));
     timer.current = window.setTimeout(() => {
       if (idx + 1 >= total) setFinished(true);
       else setIdx((i) => i + 1);

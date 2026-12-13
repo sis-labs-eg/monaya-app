@@ -152,7 +152,7 @@ function SurahView({ n, onBack }: { n: number; onBack: () => void }) {
           className={`ghost-btn ${memorized ? 'active' : ''}`}
           onClick={() => {
             markMemorized(n, !memorized);
-            say(memorized ? 'شيلنا علامة الحفظ.' : `ماشاء الله يا ${name}! سورة ${meta.name} اتحفظت 🎉`);
+            say(memorized ? 'شيلنا علامة الحفظ.' : 'ماشاء الله يا مُنايا! السورة اتحفظت 🎉');
           }}
         >
           {memorized ? '✅ محفوظة' : '☆ حفظتها'}

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../lib/store';
-import { useCompanion, useWelcome } from '../lib/companion';
+import { useCompanion } from '../lib/companion';
 import { arabicDate, todayKey } from '../lib/types';
 import { tasksForDay } from '../data/tasks';
 import { dailySurahs } from '../data/quran';
-import { fill, greeting, moods, pick, praise, timeOfDayPlan, welcomes } from '../lib/phrases';
+import { fill, greeting, moods, pick, praise, timeOfDayPlan } from '../lib/phrases';
 import { Mascot } from '../components/Mascot';
 import { BigButton, Card, Pill, Progress, SectionTitle } from '../components/ui';
 import type { Tab } from '../components/Nav';
@@ -18,15 +18,14 @@ export function Home({ go }: { go: (t: Tab) => void }) {
   const surahs = useMemo(() => dailySurahs(state.surahs), [state.surahs]);
   const [celebrated, setCelebrated] = useState(false);
 
-  useWelcome(`${greeting(name)} ${fill(pick(welcomes), name)}`);
 
   const doneCount = tasks.filter((t) => day.tasks.includes(t.id)).length;
   const pct = Math.round((doneCount / tasks.length) * 100);
 
-  const doTask = (id: string, title: string) => {
+  const doTask = (id: string) => {
     if (day.tasks.includes(id)) return;
     completeTask(id);
-    say(`${fill(pick(praise), name)} خلّصتي: ${title} ⭐`);
+    say('برافو يا مُنايا! المهمة خلصت، وخدي نجومك ⭐');
   };
 
   const allDone = doneCount === tasks.length;
@@ -98,7 +97,7 @@ export function Home({ go }: { go: (t: Tab) => void }) {
                 key={t.id}
                 type="button"
                 className={`task ${done ? 'done' : ''}`}
-                onClick={() => doTask(t.id, t.title)}
+                onClick={() => doTask(t.id)}
               >
                 <span className="task-check">{done ? '✓' : t.emoji}</span>
                 <span className="task-body">

@@ -291,7 +291,7 @@ export function Camera({ initialPrompt, goLearn }: { initialPrompt: string; goLe
                   type="button"
                   className="ghost-btn"
                   onClick={() =>
-                    speaking ? stop() : say(`${review.good}. ${review.fix}. ${review.cheer}`)
+                    speaking ? stop() : say('بصيت على صورتك. اقرأي اللي مكتوب تحت، وقوليلي لو حابة نصححها سوا 💖')
                   }
                 >
                   {speaking ? '⏹️ وقّفي' : '🔊 اسمعيها'}

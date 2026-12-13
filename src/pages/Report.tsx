@@ -255,7 +255,7 @@ export function Report() {
               onChange={(e) => {
                 const grade = Number(e.target.value);
                 set((s) => ({ ...s, profile: { ...s.profile, grade } }));
-                say(`خلاص يا ${draftName}، هنمشي على منهج ${grade === 1 ? 'أولى' : grade === 2 ? 'تانية' : 'الصف ' + grade} ابتدائي.`);
+                say('تمام يا مُنايا، غيرنا المنهج على قد صفك.');
               }}
             >
               {[1, 2, 3, 4, 5, 6].map((g) => (

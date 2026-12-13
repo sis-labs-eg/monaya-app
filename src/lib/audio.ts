@@ -12,33 +12,9 @@ export function normalizeLine(text: string): string {
   return text.replace(EMOJI, '').replace(/\s+/g, ' ').replace(/^[\s.،!?]+|[\s.]+$/g, '').trim();
 }
 
-/** تقسيم الجملة لأطول مقاطع مسجّلة موجودة عندنا. */
+/** بنشغّل الجملة كاملة زي ما اتسجلت — من غير تقطيع ولا تركيب. */
 function segments(text: string): string[] {
-  const out: string[] = [];
-  let rest = text;
-  let guard = 0;
-  while (rest.length > 1 && guard++ < 60) {
-    if (MAP[rest]) {
-      out.push(rest);
-      break;
-    }
-    const words = rest.split(' ');
-    let matched = '';
-    for (let n = words.length - 1; n >= 1; n--) {
-      const cand = words.slice(0, n).join(' ');
-      if (MAP[cand]) {
-        matched = cand;
-        break;
-      }
-    }
-    if (matched) {
-      out.push(matched);
-      rest = rest.slice(matched.length).trim();
-      continue;
-    }
-    rest = words.slice(1).join(' ');
-  }
-  return out;
+  return MAP[text] ? [text] : [];
 }
 
 let el: HTMLAudioElement | null = null;
@@ -84,6 +60,12 @@ function playOne(file: string, myToken: number): Promise<void> {
 export async function playText(text: string): Promise<void> {
   const clean = normalizeLine(text);
   if (!clean) return;
+  try {
+    const w = window as unknown as { __sayLog?: [string, boolean][] };
+    (w.__sayLog ||= []).push([clean, !!MAP[clean]]);
+  } catch {
+    /* ignore */
+  }
   const myToken = token;
   const parts = segments(clean);
   for (const p of parts) {
