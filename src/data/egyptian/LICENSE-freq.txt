@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: Linguistic Data Consortium, 3600 Market Street, Suite 810, Philadelphia, PA, 19104-2653, USA
+# SPDX-FileCopyrightText: 2002 QAMUS LLC (www.qamus.org)
+# SPDX-FileCopyrightText: 2002 Trustees of the University of Pennsylvania
+# SPDX-FileCopyrightText: 2006 Jon Dehdari
+#
+# SPDX-License-Identifier: GPL-2.0-only
+
+# Data has been partly derived from the MLE model for
+# disambiguating Egyptian Arabic repository "disambig-mle-calima-egy-r13"
+# available at https://github.com/CAMeL-Lab/camel-tools-data/releases/tag/2023.03.17
+# which in turn was derived from Aramorph1.2.1 available at,
+# http://sourceforge.net/projects/aramorph/ and distributed under,
+# GNU GENERAL PUBLIC LICENSE Version 2, by,
+# Linguistic Data Consortium
+# 3600 Market Street
+# Suite 810
+# Philadelphia, PA, 19104-2653, USA.
+
