@@ -1,10 +1,15 @@
 /**
- * كل صوت التطبيق بيتسجّل عندنا بمصري (ar-EG) وبيتشغّل من ملفات mp3.
- * مفيش اعتماد على أصوات النظام (speechSynthesis) خالص، فبيشتغل على أي موبايل.
+ * كل صوت التطبيق بيتشغّل من ملفات mp3 مسجّلة عندنا بمصري (ar-EG) — شغالة على أي موبايل.
+ * وأي جملة مش موجودة في الملفات (زي ردّ ماشا على صورة أو اسم مُنايا جوّه الجملة)
+ * بتتولّد وقت التشغيل من سيرفرنا (/tts) بنفس صوت Gemini.
+ * مفيش اعتماد على أصوات النظام (speechSynthesis) خالص.
  */
 import CLIPS from './clips.json';
 
 const MAP = CLIPS as Record<string, string>;
+
+const TTS_ENDPOINT = 'https://monaya-review.sis-support-eg.workers.dev/tts';
+const TTS_MAX = 280;
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{2B00}-\u{2BFF}]/gu;
 
@@ -16,6 +21,33 @@ export function normalizeLine(text: string): string {
 function segments(text: string): string[] {
   return MAP[text] ? [text] : [];
 }
+
+/** تقسيم النص الطويل على نهايات الجمل (مش على نص كلمة) عشان حد السيرفر 300 حرف. */
+function chunkForTts(text: string, max = TTS_MAX): string[] {
+  if (text.length <= max) return [text];
+  const sentences = text.match(/[^.!?؟\n]+[.!?؟\n]*/g) || [text];
+  const out: string[] = [];
+  let cur = '';
+  for (const raw of sentences) {
+    const s = raw.trim();
+    if (!s) continue;
+    if (!cur) cur = s;
+    else if (cur.length + 1 + s.length <= max) cur += ' ' + s;
+    else {
+      out.push(cur);
+      cur = s;
+    }
+  }
+  if (cur) out.push(cur);
+  const final: string[] = [];
+  for (const c of out) {
+    if (c.length <= max) final.push(c);
+    else for (let i = 0; i < c.length; i += max) final.push(c.slice(i, i + max));
+  }
+  return final;
+}
+
+const ttsCache = new Map<string, string>();
 
 let el: HTMLAudioElement | null = null;
 let token = 0;
@@ -33,9 +65,9 @@ export function stopAudio() {
   }
 }
 
-function playOne(file: string, myToken: number): Promise<void> {
+function playSrc(src: string, myToken: number, timeoutMs = 15000): Promise<void> {
   return new Promise((resolve) => {
-    const a = new Audio(`audio/${file}`);
+    const a = new Audio(src);
     el = a;
     let done = false;
     const finish = () => {
@@ -46,17 +78,43 @@ function playOne(file: string, myToken: number): Promise<void> {
     a.onended = finish;
     a.onerror = finish;
     a.play().catch(finish);
-    window.setTimeout(finish, 12000);
+    window.setTimeout(finish, timeoutMs);
     const check = window.setInterval(() => {
       if (myToken !== token) {
         window.clearInterval(check);
+        try {
+          a.pause();
+        } catch {
+          /* ignore */
+        }
         finish();
       }
     }, 300);
   });
 }
 
-/** يشغّل الجملة من الملفات المسجّلة. بيرجع بعد ما الصوت يخلص. */
+/** بنجيب صوت الجملة من السيرفر ونحفظها في الكاش بتاع الجلسة. */
+async function fetchTts(text: string): Promise<string | null> {
+  const hit = ttsCache.get(text);
+  if (hit) return hit;
+  try {
+    const res = await fetch(TTS_ENDPOINT, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!blob.size) return null;
+    const url = URL.createObjectURL(blob);
+    ttsCache.set(text, url);
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+/** يشغّل الجملة: من الملفات المسجّلة لو موجودة، وإلا بيولّدها وقت التشغيل. */
 export async function playText(text: string): Promise<void> {
   const clean = normalizeLine(text);
   if (!clean) return;
@@ -67,11 +125,24 @@ export async function playText(text: string): Promise<void> {
     /* ignore */
   }
   const myToken = token;
+
   const parts = segments(clean);
-  for (const p of parts) {
+  if (parts.length) {
+    for (const p of parts) {
+      if (myToken !== token) return;
+      const file = MAP[p];
+      if (file) await playSrc(`audio/${file}`, myToken, 12000);
+    }
+    return;
+  }
+
+  // مش موجودة في الملفات → توليد وقت التشغيل
+  for (const piece of chunkForTts(clean)) {
     if (myToken !== token) return;
-    const file = MAP[p];
-    if (file) await playOne(file, myToken);
+    const url = await fetchTts(piece);
+    if (!url) return;
+    if (myToken !== token) return;
+    await playSrc(url, myToken, 20000);
   }
 }
 
