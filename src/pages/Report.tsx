@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useStore } from '../lib/store';
 import { useCompanion } from '../lib/companion';
 import { arabicDate, parseBackup, SKILLS, todayKey, weekStart } from '../lib/types';
 import { buildWeekReport, perfectDays, weakSpots } from '../lib/report';
 import { JUZ_AMMA, memorizedCount } from '../data/quran';
-import { arabicVoices, loadVoices, speak, speechStatus, wakeSpeech, type SpeechStatus } from '../lib/voice';
 import { Card, Modal, Pill, Progress, SectionTitle, Stars } from '../components/ui';
 
 export function Report() {
@@ -17,9 +16,6 @@ export function Report() {
   const [tab, setTab] = useState<'report' | 'album' | 'settings'>('report');
   const [albumOpen, setAlbumOpen] = useState<string | null>(null);
   const [draftName, setDraftName] = useState(name);
-  const [showKey, setShowKey] = useState(false);
-  const [voices, setVoices] = useState(() => arabicVoices());
-  const [status, setStatus] = useState<SpeechStatus | null>(null);
   const [backupMsg, setBackupMsg] = useState('');
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -44,29 +40,6 @@ export function Report() {
     replace(parsed);
     setDraftName(parsed.profile.name);
     setBackupMsg(`رجعت بيانات ${parsed.profile.name} من النسخة الاحتياطية ✅`);
-  };
-
-  const refreshVoices = async () => {
-    await loadVoices();
-    setVoices(arabicVoices());
-    setStatus(speechStatus());
-  };
-
-  useEffect(() => {
-    void loadVoices().then(() => {
-      setVoices(arabicVoices());
-      setStatus(speechStatus());
-    });
-  }, []);
-
-  const fixSound = () => {
-    wakeSpeech();
-    void refreshVoices();
-    speak('أهلاً يا مُنايا، أنا صحبتك. الصوت شغال دلوقتي 💖', {
-      rate: state.settings.rate,
-      pitch: state.settings.pitch,
-      voiceName: state.settings.voiceName,
-    });
   };
 
   return (
@@ -294,7 +267,7 @@ export function Report() {
             <p className="muted small">التطبيق بيكبّر الحساب والإنجليزي على حسب الصف، وعشان كده هيكمّل معاكي سنين.</p>
           </Card>
 
-          <SectionTitle emoji="🔊" title="صوت مُنايا" />
+          <SectionTitle emoji="🔊" title="صوت ماشا" />
           <Card>
             <div className="row-between">
               <span>الصوت شغال</span>
@@ -304,104 +277,32 @@ export function Report() {
                 onClick={() => {
                   const on = !state.settings.voiceOn;
                   set((s) => ({ ...s, settings: { ...s.settings, voiceOn: on } }));
-                  if (on) speak('أنا مُنايا، صحبتك. هنتكلم ونتعلم سوا.', { rate: state.settings.rate, pitch: state.settings.pitch, voiceName: state.settings.voiceName });
+                  if (on) say('أنا ماشا، صحبتك. هنتكلم ونتعلم سوا.');
                 }}
               >
                 <span />
               </button>
             </div>
-
-            <label className="field-label">سرعة الكلام</label>
-            <input
-              type="range"
-              min={0.6}
-              max={1.2}
-              step={0.05}
-              value={state.settings.rate}
-              onChange={(e) => set((s) => ({ ...s, settings: { ...s.settings, rate: Number(e.target.value) } }))}
-            />
-
-            <label className="field-label" htmlFor="voice-pick">
-              صوت أنثوي (لو متاح على الجهاز)
-            </label>
-            <div className="row-gap">
-              <select
-                id="voice-pick"
-                className="text-input"
-                value={state.settings.voiceName}
-                onChange={(e) => {
-                  set((s) => ({ ...s, settings: { ...s.settings, voiceName: e.target.value } }));
-                  speak('أهلاً يا مُنايا، أنا صحبتك مُنايا 💖', { voiceName: e.target.value });
-                }}
-                onFocus={refreshVoices}
-              >
-                <option value="">تلقائي (أحسن صوت عربي بنت)</option>
-                {voices.map((v) => (
-                  <option key={v.name} value={v.name}>
-                    {v.name} ({v.lang})
-                  </option>
-                ))}
-              </select>
-            </div>
             <div className="btn-row">
-              <button type="button" className="ghost-btn" onClick={refreshVoices}>
-                🔄 تحديث الأصوات
-              </button>
-              <button type="button" className="ghost-btn" onClick={fixSound}>
-                🔧 إصلاح الصوت
-              </button>
               <button
                 type="button"
                 className="ghost-btn"
-                onClick={() => say(`أهلاً يا ${name}، أنا مُنايا، صحبتك. هنذاكر ونلعب ونحفظ قرآن سوا 💖`)}
+                onClick={() => say(`أهلاً يا ${name}، أنا ماشا، صحبتك. هنذاكر ونلعب ونحفظ قرآن سوا 💖`)}
               >
                 🔊 جرّبي الصوت
               </button>
             </div>
-
-            {status && (
-              <p className="muted small">
-                حالة الصوت: {status.speech ? 'المتصفح بيدعم الكلام' : 'المتصفح مش بيدعم الكلام'} ·{' '}
-                {status.voices} صوت على الجهاز · {status.arabic} صوت عربي · {status.egyptian} مصري
-              </p>
-            )}
-            {status?.inApp && (
-              <p className="muted small">
-                ⚠️ إنتوا فاتحين اللينك من جوه تطبيق (واتساب أو فيسبوك). الصوت بيتقفل جوه التطبيقات دي. افتحوا
-                اللينك في Chrome أو Safari، أو من «إضافة إلى الشاشة الرئيسية».
-              </p>
-            )}
-            {status && !status.inApp && status.speech && status.arabic === 0 && (
-              <p className="muted small">
-                ⚠️ مفيش صوت عربي متحمّل على الموبايل. نزّلوه من إعدادات الموبايل: Android ← اللغة والكلام ←
-                تحويل النص لكلام ← عربي. iPhone ← إمكانية الوصول ← المحتوى المنطوق ← الأصوات ← عربي.
-              </p>
-            )}
             <p className="muted small">
-              التطبيق بينطق الاسم «مُنايا» بضم الميم، وبيحوّل الكلام لعامية مصرية قبل ما يتكلم. ولو الصوت
-              واقف أول مرة، دوسوا «🔧 إصلاح الصوت» مرة واحدة.
+              كل كلام ماشا مسجّل عندنا بمصري، وبيشتغل على أي موبايل من غير ما تنزّلي أصوات أو إعدادات.
             </p>
           </Card>
 
-          <SectionTitle emoji="🔑" title="تصحيح الصور بالذكاء الاصطناعي" />
+          <SectionTitle emoji="📷" title="تصحيح الصور" />
           <Card>
             <p className="muted small">
-              ضيفي مفتاح Gemini (مجاني من Google AI Studio) عشان التطبيق يصحح كتابة مُنايا ورسمها ويتكلم معاها.
-              المفتاح بيتحفظ على جهازك بس.
+              التصحيح شغال لوحده: صوّري الكتابة أو الرسمة، وماشا تبص عليها وتقول رأيها. محتاج نت بس — مفيش
+              مفتاح ولا إعدادات.
             </p>
-            <div className="row-gap">
-              <input
-                className="text-input"
-                type={showKey ? 'text' : 'password'}
-                placeholder="مفتاح Gemini API"
-                value={state.settings.aiKey}
-                onChange={(e) => set((s) => ({ ...s, settings: { ...s.settings, aiKey: e.target.value } }))}
-              />
-              <button type="button" className="ghost-btn" onClick={() => setShowKey((v) => !v)}>
-                {showKey ? '🙈' : '👁️'}
-              </button>
-            </div>
-            <p className="muted small">من غير مفتاح: الكاميرا بتحفظ الصور، وماما وبابا يراجعوها معاها.</p>
           </Card>
 
           <SectionTitle emoji="📱" title="التطبيق على الموبايل" />

@@ -1,4 +1,7 @@
-/** Photo checking: optional Gemini vision key, friendly fallback without a key. */
+/**
+ * تصحيح الصور: بيتبعت للسيرفر بتاعنا (Cloudflare Worker) اللي بيفهم الصورة ويرد بمصري.
+ * مفيش مفتاح ولا إعدادات من ناحية المستخدم — محتاج نت بس.
+ */
 
 export type PhotoKind = 'writing' | 'drawing' | 'math' | 'quran';
 
@@ -17,8 +20,9 @@ export interface ReviewInput {
   prompt: string;
   name: string;
   grade: number;
-  key: string;
 }
+
+const ENDPOINT = 'https://monaya-review.sis-support-eg.workers.dev/review';
 
 const KIND_AR: Record<PhotoKind, string> = {
   writing: 'كتابة',
@@ -31,8 +35,12 @@ function extractJson(text: string): any {
   const cleaned = text.replace(/```json/gi, '').replace(/```/g, '');
   const start = cleaned.indexOf('{');
   const end = cleaned.lastIndexOf('}');
-  if (start === -1 || end === -1) throw new Error('no-json');
-  return JSON.parse(cleaned.slice(start, end + 1));
+  if (start === -1 || end === -1) return null;
+  try {
+    return JSON.parse(cleaned.slice(start, end + 1));
+  } catch {
+    return null;
+  }
 }
 
 /** Resize and compress a photo before saving or sending. */
@@ -73,7 +81,7 @@ const CHECKS: Record<PhotoKind, string[]> = {
   drawing: [
     'بصّي على الرسمة: إيه أحلى حاجة فيها؟',
     'زوّدي تفصيلة صغيرة تخلّيها أحلى، زي شمس أو وردة.',
-    'لوّلني الألوان على الورق من غير ما تطلع بره الرسمة.',
+    'لوّني الألوان على الورق من غير ما تطلع بره الرسمة.',
   ],
   quran: [
     'اقري الآية بصوت عالي أول مرة، وبعدها اكتبيها.',
@@ -82,83 +90,78 @@ const CHECKS: Record<PhotoKind, string[]> = {
   ],
 };
 
-/** Help without an AI key: a short, true checklist the girl can do alone. */
+/** Help when the net is down: a short, true checklist she can do alone. */
 export function localReview(kind: PhotoKind, name: string): PhotoReview {
-  const steps = CHECKS[kind];
   return {
     ok: false,
     ai: false,
     stars: 2,
     good: `برافو يا ${name}، كتبتي وورّيتيني شغلك 💗`,
-    fix: steps.join(' '),
+    fix: CHECKS[kind].join(' '),
     cheer: `جرّبي الحاجة اللي فوق، وبعدها صوّريها تاني وأنا أشوفها يا ${name}.`,
   };
 }
 
-const PROMPT = (i: ReviewInput) => `أنتِ "مُنايا"، معلمة وصديقة لطفلة اسمها ${i.name}، عندها ٧ سنين، في الصف الأول الابتدائي (أزهري لغات)، ولسه بتتعلم القراءة والكتابة وأساسيات الحساب.
-
-المطلوب منها في الصورة: ${i.prompt}
+const PROMPT = (i: ReviewInput) => `المطلوب منها في الصورة: ${i.prompt}
 نوع الصورة: ${KIND_AR[i.kind]}.
+اسمها ${i.name}، عندها ٧ سنين، أولى ابتدائي.
 
-انظري للصورة بعناية: هل الكتابة/الرسم صح؟ هل الحروف مكتوبة في اتجاهها الصحيح (من اليمين للشمال)؟ هل الرقم أو النتيجة صحيحة؟ ما الأخطاء بالضبط؟ ما نقاط القوة؟
+اقرأي اللي في الصورة بعناية: إيه الحروف أو الأرقام المكتوبة؟ هل الحروف في اتجاهها الصح من اليمين للشمال؟ هل النتيجة صح؟ إيه الغلط بالظبط؟ وإيه الحلو؟
 
 قواعد الرد:
-- اكتبي بالعامية المصرية الحقيقية زي ما المصريين بيتكلموا (مثال: "برافو يا منايا، كتابتك حلوة أوي" و"تعالي نصححها سوا")، بكلام بسيط جدًا لطفلة عندها ٧ سنين، وجمل قصيرة.
-- ممنوع تستخدمي الفصحى أو كلام غريب عن العامية.
-- ابدئي بكلمة تشجيع حقيقية، ثم ملاحظة واحدة أو اثنتين بس عشان متتلخبطش.
-- لو فيه خطأ، اشرحي الفرق ببساطة وقدّمي طريقة تصحيح واحدة واضحة.
-- امنعي أي كلام محبط أو مقارنة بأطفال تانيين.
-- راعِي إنها بتحب اللون البينك وشخصيات كرتون لطيفة، ومسموح إشارة صغيرة ليهم.
-- لو الصورة مش واضحة اكتبي ده في خانة fix واطلبي صورة أوضح.
+- عامية مصرية حقيقية، كلام بسيط جدًا لطفلة عندها ٧ سنين، جمل قصيرة.
+- ممنوع فصحى.
+- ابدأي بتشجيع حقيقي، وبعدها ملاحظة واحدة أو اتنين بس.
+- لو فيه غلط، اشرحي الفرق ببساطة وقدّمي طريقة تصحيح واحدة.
+- ممنوع أي كلام محبط.
+- لو الصورة مش واضحة، اكتبي في fix إنك محتاجة صورة أوضح.
 
-ردّي JSON فقط بالشكل ده:
-{"stars": رقم من 1 إلى 5, "good": "جملة قصيرة عن الحاجة الحلوة", "fix": "جملة أو جملتين عن التصحيح", "cheer": "جملة تشجيع أخيرة باسمها"}`;
+ردّي JSON بس بالشكل ده:
+{"stars": رقم من 1 لـ 5, "good": "جملة قصيرة عن الحلو", "fix": "جملة أو اتنين عن التصحيح", "cheer": "جملة تشجيع أخيرة باسمها"}`;
 
 export async function reviewPhoto(input: ReviewInput): Promise<PhotoReview> {
-  if (!input.key.trim()) return localReview(input.kind, input.name);
-
-  const base64 = input.image.split(',')[1];
-  const mime = input.image.slice(5, input.image.indexOf(';')) || 'image/jpeg';
-
-  const body = {
-    contents: [
-      {
-        role: 'user',
-        parts: [{ text: PROMPT(input) }, { inline_data: { mime_type: mime, data: base64 } }],
-      },
-    ],
-    generationConfig: { temperature: 0.6, maxOutputTokens: 700 },
-  };
-
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
-
-  for (const model of models) {
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(input.key.trim())}`,
-        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-      );
-      if (!res.ok) {
-        const txt = await res.text();
-        throw new Error(`api-${res.status}: ${txt.slice(0, 160)}`);
-      }
-      const data = await res.json();
-      const text =
-        data?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text ?? '').join('\n') ?? '';
-      const json = extractJson(text);
+  try {
+    const res = await fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        image: input.image.split(',')[1] || '',
+        prompt: PROMPT(input),
+        max_tokens: 400,
+      }),
+    });
+    if (!res.ok) throw new Error('http-' + res.status);
+    const data = (await res.json()) as { ok?: boolean; text?: string };
+    const text = String(data.text || '');
+    const json = extractJson(text);
+    if (json && (json.good || json.fix)) {
       return {
         ok: true,
         ai: true,
         stars: Math.max(1, Math.min(5, Number(json.stars) || 3)),
-        good: String(json.good ?? 'شغل حلو يا ' + input.name).slice(0, 300),
-        fix: String(json.fix ?? '').slice(0, 300),
-        cheer: String(json.cheer ?? 'كمّلي يا ' + input.name + ' 💖').slice(0, 200),
+        good: String(json.good || '').slice(0, 300),
+        fix: String(json.fix || '').slice(0, 300),
+        cheer: String(json.cheer || 'كمّلي يا ' + input.name + ' 💖').slice(0, 200),
       };
-    } catch {
-      /* try the next model */
     }
+    if (text.trim().length > 10) {
+      // مفيش JSON بس فيه كلام مفيد — بنستخدمه بعد تنضيفه من أسماء الحقول
+      const cleaned = text
+        .replace(/\b(stars|good|fix|cheer)\b\s*[:：]?/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return {
+        ok: true,
+        ai: true,
+        stars: 3,
+        good: cleaned.slice(0, 300),
+        fix: '',
+        cheer: `كمّلي يا ${input.name} 💖`,
+      };
+    }
+    throw new Error('empty');
+  } catch {
+    const fallback = localReview(input.kind, input.name);
+    return { ...fallback, fix: 'النت مش راضي يشتغل دلوقتي. ' + fallback.fix };
   }
-
-  const fallback = localReview(input.kind, input.name);
-  return { ...fallback, fix: 'النت مش راضي يشتغل دلوقتي. ' + fallback.fix };
 }

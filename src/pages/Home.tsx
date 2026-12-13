@@ -134,7 +134,7 @@ export function Home({ go }: { go: (t: Tab) => void }) {
       </section>
 
       <Card className="encourage">
-        <strong>🌸 كلمة من مُنايا</strong>
+        <strong>🌸 كلمة من ماشا</strong>
         <p>{fill(pick(praise), name)} كل يوم بتذاكري فيه إنتي بتكبري وتبقي أقوى.</p>
       </Card>
     </div>

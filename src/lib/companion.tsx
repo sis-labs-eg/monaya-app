@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useStore } from './store';
-import { detectIntent, listenOnce, loadVoices, speak, speechInputSupported, speechStatus, stopSpeaking, wakeSpeech, type Intent } from './voice';
+import { detectIntent, listenOnce, speak, speechInputSupported, stopSpeaking, wakeSpeech, type Intent } from './voice';
 
 interface CompanionCtx {
   caption: string;
@@ -30,17 +30,7 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
   voiceOnRef.current = voiceOn;
 
   useEffect(() => {
-    let alive = true;
-    void loadVoices().then(() => {
-      if (!alive) return;
-      const st = speechStatus();
-      if (!st.speech) setVoiceHint('المتصفح ده مش بيشغّل الصوت. افتحوا اللينك في Chrome أو Safari.');
-      else if (st.inApp) setVoiceHint('الصوت بيتقفل جوه تطبيقات زي واتساب. افتحوا اللينك في Chrome أو Safari.');
-      else if (st.voices > 0 && st.arabic === 0) setVoiceHint('مفيش صوت عربي على الموبايل. نزّلوه من إعدادات الصوت.');
-    });
-    return () => {
-      alive = false;
-    };
+    setVoiceHint('');
   }, []);
 
   const say = useCallback(
@@ -56,7 +46,7 @@ export function CompanionProvider({ children }: { children: ReactNode }) {
 
   const fixVoice = useCallback(() => {
     wakeSpeech();
-    say('أهلاً يا مُنايا، أنا صحبتك. تقدر تسمعني دلوقتي؟');
+    say('أهلاً يا مُنايا، أنا ماشا صحبتك. تقدر تسمعني دلوقتي؟');
     window.setTimeout(() => setVoiceHint(''), 6000);
   }, [say]);
 

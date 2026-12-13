@@ -34,7 +34,6 @@ export function Camera({ initialPrompt, goLearn }: { initialPrompt: string; goLe
   const [review, setReview] = useState<PhotoReview | null>(null);
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState('');
-  const hasKey = !!state.settings.aiKey.trim();
 
   useEffect(() => {
     let cancelled = false;
@@ -116,7 +115,6 @@ export function Camera({ initialPrompt, goLearn }: { initialPrompt: string; goLe
         prompt: prompt || IDEAS[kind][0],
         name,
         grade: state.profile.grade,
-        key: state.settings.aiKey,
       });
       setReview(result);
       // Only a real look can call it correct: no inflated accuracy in the report.
@@ -177,7 +175,7 @@ export function Camera({ initialPrompt, goLearn }: { initialPrompt: string; goLe
     <div className="page">
       <header className="simple-head">
         <h1>صحّحي لي 📷</h1>
-        <p className="muted">صوّري كتابتك أو رسمتك، ومُنايا تشوفها وتقولك رأيها</p>
+        <p className="muted">صوّري كتابتك أو رسمتك، وماشا تشوفها وتقولك رأيها</p>
       </header>
 
       <div className="camera-stage">
@@ -262,15 +260,6 @@ export function Camera({ initialPrompt, goLearn }: { initialPrompt: string; goLe
             </div>
           </Card>
 
-          {!hasKey && (
-            <Card className="warn-card">
-              <strong>🔑 التصحيح الذكي محتاج مفتاح Gemini</strong>
-              <p>
-                من غير مفتاح، مُنايا بتديك ملاحظات وخطوات تصحيح جاهزة، والصورة بتتحفظ في ألبومك. ولو عايزين
-                تصحيح تلقائي للصورة نفسها، ضيفوا مفتاح Gemini من «تقريري ← إعدادات».
-              </p>
-            </Card>
-          )}
 
           <div className="btn-col">
             <button type="button" className="primary-btn wide" onClick={check} disabled={busy}>
