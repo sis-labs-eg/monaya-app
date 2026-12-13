@@ -134,14 +134,19 @@ export async function reviewPhoto(input: ReviewInput): Promise<PhotoReview> {
     const data = (await res.json()) as { ok?: boolean; text?: string };
     const text = String(data.text || '');
     const json = extractJson(text);
+    const tidy = (v: unknown) =>
+      String(v ?? '')
+        .replace(/\b(stars|good|fix|cheer|json)\b\s*[:：]?/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
     if (json && (json.good || json.fix)) {
       return {
         ok: true,
         ai: true,
         stars: Math.max(1, Math.min(5, Number(json.stars) || 3)),
-        good: String(json.good || '').slice(0, 300),
-        fix: String(json.fix || '').slice(0, 300),
-        cheer: String(json.cheer || 'كمّلي يا ' + input.name + ' 💖').slice(0, 200),
+        good: tidy(json.good).slice(0, 300),
+        fix: tidy(json.fix).slice(0, 300),
+        cheer: tidy(json.cheer || 'كمّلي يا ' + input.name + ' 💖').slice(0, 200),
       };
     }
     if (text.trim().length > 10) {
